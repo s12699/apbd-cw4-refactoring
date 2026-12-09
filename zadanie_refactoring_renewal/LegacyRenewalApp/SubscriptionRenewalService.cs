@@ -7,6 +7,7 @@ namespace LegacyRenewalApp
         private readonly ICustomerRepository _customerRepository;
         private readonly ISubscriptionPlanRepository _subscriptionPlanRepository;
         private readonly IBillingGateway _billingGateway;
+        private readonly RenewalRequestValidator _validator = new RenewalRequestValidator();
         
         public SubscriptionRenewalService(ICustomerRepository customerRepository,
             ISubscriptionPlanRepository subscriptionPlanRepository, IBillingGateway billingGateway)
@@ -29,31 +30,12 @@ namespace LegacyRenewalApp
             bool includePremiumSupport,
             bool useLoyaltyPoints)
         {
-            if (customerId <= 0)
-            {
-                throw new ArgumentException("Customer id must be positive");
-            }
-
-            if (string.IsNullOrWhiteSpace(planCode))
-            {
-                throw new ArgumentException("Plan code is required");
-            }
-
-            if (seatCount <= 0)
-            {
-                throw new ArgumentException("Seat count must be positive");
-            }
-
-            if (string.IsNullOrWhiteSpace(paymentMethod))
-            {
-                throw new ArgumentException("Payment method is required");
-            }
+            _validator.Validate(customerId, planCode, seatCount, paymentMethod);
+            
 
             string normalizedPlanCode = planCode.Trim().ToUpperInvariant();
             string normalizedPaymentMethod = paymentMethod.Trim().ToUpperInvariant();
-
-            //var customerRepository = new CustomerRepository();
-            //var planRepository = new SubscriptionPlanRepository();
+            
 
             var customer = _customerRepository.GetById(customerId);
             var plan = _subscriptionPlanRepository.GetByCode(normalizedPlanCode);
