@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LegacyRenewalApp
 {
@@ -8,6 +9,13 @@ namespace LegacyRenewalApp
         private readonly ISubscriptionPlanRepository _subscriptionPlanRepository;
         private readonly IBillingGateway _billingGateway;
         private readonly RenewalRequestValidator _validator = new RenewalRequestValidator();
+        private readonly DiscountCalculator _discountCalculator = new DiscountCalculator(new List<IDiscountRule>
+        {
+            new DiscountSegmentRule(),
+            new DiscountTenureRule(),
+            new DiscountTeamSizeRule(),
+            new DiscountLoyaltyPointsRule()
+        });
         
         public SubscriptionRenewalService(ICustomerRepository customerRepository,
             ISubscriptionPlanRepository subscriptionPlanRepository, IBillingGateway billingGateway)
@@ -46,9 +54,22 @@ namespace LegacyRenewalApp
             }
 
             decimal baseAmount = (plan.MonthlyPricePerSeat * seatCount * 12m) + plan.SetupFee;
-            decimal discountAmount = 0m;
-            string notes = string.Empty;
+            //decimal discountAmount = 0m;
+            //string notes = string.Empty;
 
+            var discountContext = new DiscountContext
+            {
+                Customer = customer,
+                Plan = plan,
+                SeatCount = seatCount,
+                BaseAmount = baseAmount,
+                UseLoyaltyPoints = useLoyaltyPoints
+            };
+            var discountResult = _discountCalculator.Calculate(discountContext);
+            decimal discountAmount = discountResult.Amount;
+            string notes = discountResult.Note;
+            
+            /*
             if (customer.Segment == "Silver")
             {
                 discountAmount += baseAmount * 0.05m;
@@ -103,6 +124,7 @@ namespace LegacyRenewalApp
                 discountAmount += pointsToUse;
                 notes += $"loyalty points used: {pointsToUse}; ";
             }
+            */
 
             decimal subtotalAfterDiscount = baseAmount - discountAmount;
             if (subtotalAfterDiscount < 300m)
@@ -110,6 +132,7 @@ namespace LegacyRenewalApp
                 subtotalAfterDiscount = 300m;
                 notes += "minimum discounted subtotal applied; ";
             }
+            
 
             decimal supportFee = 0m;
             if (includePremiumSupport)
