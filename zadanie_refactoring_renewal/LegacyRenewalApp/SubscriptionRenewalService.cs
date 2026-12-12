@@ -16,6 +16,7 @@ namespace LegacyRenewalApp
             new DiscountTeamSizeRule(),
             new DiscountLoyaltyPointsRule()
         });
+        private readonly SupportFeeCalculator _supportFeeCalculator = new SupportFeeCalculator();
         
         public SubscriptionRenewalService(ICustomerRepository customerRepository,
             ISubscriptionPlanRepository subscriptionPlanRepository, IBillingGateway billingGateway)
@@ -79,19 +80,7 @@ namespace LegacyRenewalApp
             decimal supportFee = 0m;
             if (includePremiumSupport)
             {
-                if (normalizedPlanCode == "START")
-                {
-                    supportFee = 250m;
-                }
-                else if (normalizedPlanCode == "PRO")
-                {
-                    supportFee = 400m;
-                }
-                else if (normalizedPlanCode == "ENTERPRISE")
-                {
-                    supportFee = 700m;
-                }
-
+                supportFee = _supportFeeCalculator.GetFee(normalizedPlanCode);
                 notes += "premium support included; ";
             }
 
