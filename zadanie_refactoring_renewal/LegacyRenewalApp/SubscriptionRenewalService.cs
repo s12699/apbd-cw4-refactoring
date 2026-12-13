@@ -25,6 +25,7 @@ namespace LegacyRenewalApp
             new PayPalPaymentFeeRule()
         });
         private readonly TaxRateCalculator _taxRateCalculator = new TaxRateCalculator();
+        private readonly RenewalInvoiceFactory _renewalInvoiceFactory = new RenewalInvoiceFactory();
         
         public SubscriptionRenewalService(ICustomerRepository customerRepository,
             ISubscriptionPlanRepository subscriptionPlanRepository, IBillingGateway billingGateway)
@@ -112,7 +113,7 @@ namespace LegacyRenewalApp
             }
 
 
-            
+            /*
             var invoice = new RenewalInvoice
             {
                 InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{customerId}-{normalizedPlanCode}",
@@ -129,6 +130,20 @@ namespace LegacyRenewalApp
                 Notes = notes.Trim(),
                 GeneratedAt = DateTime.UtcNow
             };
+            */
+            var invoice = _renewalInvoiceFactory.Create(
+                customerId: customerId,
+                customerName: customer.FullName,
+                planCode: normalizedPlanCode,
+                paymentMethod: normalizedPaymentMethod,
+                seatCount: seatCount,
+                baseAmount: baseAmount,
+                discountAmount: discountAmount,
+                supportFee: supportFee,
+                paymentFee: paymentFee,
+                taxAmount: taxAmount,
+                finalAmount: finalAmount,
+                notes: notes);
 
             //LegacyBillingGateway.SaveInvoice(invoice);
             _billingGateway.SaveInvoice(invoice);
@@ -147,10 +162,7 @@ namespace LegacyRenewalApp
             return invoice;
         }
         
-        private static decimal RoundMoney(decimal amount)
-        {
-            return Math.Round(amount, 2, MidpointRounding.AwayFromZero);
-        }
+
 
 
     }
