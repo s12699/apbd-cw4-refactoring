@@ -26,6 +26,7 @@ namespace LegacyRenewalApp
         });
         private readonly TaxRateCalculator _taxRateCalculator = new TaxRateCalculator();
         private readonly RenewalInvoiceFactory _renewalInvoiceFactory = new RenewalInvoiceFactory();
+        private readonly RenewalNotificationService _notificationService;
         
         public SubscriptionRenewalService(ICustomerRepository customerRepository,
             ISubscriptionPlanRepository subscriptionPlanRepository, IBillingGateway billingGateway)
@@ -34,6 +35,7 @@ namespace LegacyRenewalApp
             _subscriptionPlanRepository = subscriptionPlanRepository ??
                                           throw new ArgumentNullException(nameof(subscriptionPlanRepository));
             _billingGateway = billingGateway ?? throw new ArgumentNullException(nameof(billingGateway));
+            _notificationService = new RenewalNotificationService(_billingGateway);
         }
         
         public SubscriptionRenewalService() : this(new CustomerRepository(), new SubscriptionPlanRepository(), new LegacyBillingGatewayAdapter())
@@ -112,25 +114,7 @@ namespace LegacyRenewalApp
                 notes += "minimum invoice amount applied; ";
             }
 
-
-            /*
-            var invoice = new RenewalInvoice
-            {
-                InvoiceNumber = $"INV-{DateTime.UtcNow:yyyyMMdd}-{customerId}-{normalizedPlanCode}",
-                CustomerName = customer.FullName,
-                PlanCode = normalizedPlanCode,
-                PaymentMethod = normalizedPaymentMethod,
-                SeatCount = seatCount,
-                BaseAmount = RoundMoney(baseAmount),
-                DiscountAmount = RoundMoney(discountAmount),
-                SupportFee = RoundMoney(supportFee),
-                PaymentFee = RoundMoney(paymentFee),
-                TaxAmount = RoundMoney(taxAmount),
-                FinalAmount = RoundMoney(finalAmount),
-                Notes = notes.Trim(),
-                GeneratedAt = DateTime.UtcNow
-            };
-            */
+            
             var invoice = _renewalInvoiceFactory.Create(
                 customerId: customerId,
                 customerName: customer.FullName,
@@ -144,20 +128,14 @@ namespace LegacyRenewalApp
                 taxAmount: taxAmount,
                 finalAmount: finalAmount,
                 notes: notes);
-
-            //LegacyBillingGateway.SaveInvoice(invoice);
+            
             _billingGateway.SaveInvoice(invoice);
-
-            if (!string.IsNullOrWhiteSpace(customer.Email))
-            {
-                string subject = "Subscription renewal invoice";
-                string body =
-                    $"Hello {customer.FullName}, your renewal for plan {normalizedPlanCode} " +
-                    $"has been prepared. Final amount: {invoice.FinalAmount:F2}.";
-
-                //LegacyBillingGateway.SendEmail(customer.Email, subject, body);
-                _billingGateway.SendEmail(customer.Email, subject, body);
-            }
+            
+            _notificationService.SendRenewalInvoiceEmail(
+                email: customer.Email,
+                customerName: customer.FullName,
+                planCode: normalizedPlanCode,
+                finalAmount: invoice.FinalAmount);
 
             return invoice;
         }
